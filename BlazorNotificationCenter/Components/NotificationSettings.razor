@@ -1,0 +1,100 @@
+@using BlazorNotificationCenter.Models
+@inject NotificationConfig Config
+@implements IDisposable
+
+<section class="settings-panel" aria-labelledby="settings-title">
+    <div class="panel-heading">
+        <span class="section-label">Settings</span>
+        <h2 id="settings-title">Notification Settings</h2>
+    </div>
+
+    <div class="settings-grid">
+        <label class="field">
+            <span>Default number</span>
+            <input class="form-control control-input"
+                   type="number"
+                   min="1"
+                   max="25"
+                   @bind="defaultNumber"
+                   @bind:event="oninput" />
+        </label>
+
+        <fieldset class="style-field">
+            <legend>Notification style</legend>
+            <div class="segmented-control" role="radiogroup" aria-label="Notification style">
+                @foreach (var style in NotificationStyles.All)
+                {
+                    var inputId = $"notification-style-{style.ToLowerInvariant()}";
+                    <input type="radio"
+                           id="@inputId"
+                           name="notification-style"
+                           checked="@string.Equals(draftStyle, style, StringComparison.Ordinal)"
+                           @onchange="@(() => draftStyle = style)" />
+                    <label for="@inputId">@style</label>
+                }
+            </div>
+        </fieldset>
+    </div>
+
+    <div class="settings-actions">
+        <button class="btn btn-primary action-button" type="button" @onclick="ApplySettings">
+            Apply settings
+        </button>
+        <button class="btn btn-outline-secondary action-button" type="button" @onclick="ResetDraft">
+            Reset
+        </button>
+    </div>
+
+    <div class="settings-status" role="status">
+        @if (savedAt is null)
+        {
+            <span>Current default: @Config.DefaultNumberOfNotifications</span>
+        }
+        else
+        {
+            <span>Saved @savedAt.Value.ToString("h:mm tt")</span>
+        }
+    </div>
+</section>
+
+@code {
+    private int defaultNumber;
+    private string draftStyle = NotificationStyles.Detailed;
+    private DateTime? savedAt;
+
+    protected override void OnInitialized()
+    {
+        LoadFromConfig();
+        Config.Changed += HandleConfigChanged;
+    }
+
+    private void ApplySettings()
+    {
+        defaultNumber = Math.Clamp(defaultNumber, 1, 25);
+        Config.Update(defaultNumber, draftStyle);
+        savedAt = DateTime.Now;
+    }
+
+    private void ResetDraft()
+    {
+        LoadFromConfig();
+        savedAt = null;
+    }
+
+    private void LoadFromConfig()
+    {
+        defaultNumber = Config.DefaultNumberOfNotifications;
+        draftStyle = Config.NotificationStyle;
+    }
+
+    private void HandleConfigChanged()
+    {
+        LoadFromConfig();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        Config.Changed -= HandleConfigChanged;
+    }
+}

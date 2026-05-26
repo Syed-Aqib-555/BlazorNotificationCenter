@@ -1,0 +1,137 @@
+@using BlazorNotificationCenter.Models
+@using BlazorNotificationCenter.Services
+@inject NotificationService NotificationService
+@inject NotificationConfig Config
+@implements IDisposable
+
+<section class="notification-display @DisplayClass" aria-labelledby="display-title">
+    <div class="panel-heading display-heading">
+        <div>
+            <span class="section-label">Live Preview</span>
+            <h2 id="display-title">Notification Display</h2>
+        </div>
+        <span class="display-pill">@Config.NotificationStyle</span>
+    </div>
+
+    <div class="display-toolbar">
+        <label class="field inline-field">
+            <span>Override count</span>
+            <input class="form-control control-input compact-input"
+                   type="number"
+                   min="0"
+                   max="25"
+                   @bind="requestedCount"
+                   @bind:event="oninput" />
+        </label>
+        <button class="btn btn-dark action-button" type="button" @onclick="LoadNotificationsAsync" disabled="@isLoading">
+            @(isLoading ? "Loading" : "Refresh")
+        </button>
+    </div>
+
+    <div class="metric-strip" aria-label="Notification summary">
+        <div>
+            <span class="metric-value">@EffectiveCount</span>
+            <span class="metric-label">Shown</span>
+        </div>
+        <div>
+            <span class="metric-value">@HighPriorityCount</span>
+            <span class="metric-label">High</span>
+        </div>
+        <div>
+            <span class="metric-value">@CountMode</span>
+            <span class="metric-label">Count mode</span>
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="notification-skeleton" aria-label="Loading notifications">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+    }
+    else if (IsCompact)
+    {
+        <div class="notification-list compact-list">
+            @foreach (var notification in notifications)
+            {
+                <article class="notification-item compact-item">
+                    <span class="priority-dot @PriorityClass(notification)" aria-hidden="true"></span>
+                    <div class="notification-main">
+                        <div class="notification-title-row">
+                            <h3>@notification.Title</h3>
+                            <span>@notification.Category</span>
+                        </div>
+                        <p>@notification.Message</p>
+                    </div>
+                    <time datetime="@notification.CreatedAt.ToString("O")">@notification.CreatedAt.ToString("h:mm tt")</time>
+                </article>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="notification-grid">
+            @foreach (var notification in notifications)
+            {
+                <article class="notification-card">
+                    <div class="notification-card-top">
+                        <span class="category-chip">@notification.Category</span>
+                        <span class="priority-chip @PriorityClass(notification)">@notification.Priority</span>
+                    </div>
+                    <h3>@notification.Title</h3>
+                    <p>@notification.Detail</p>
+                    <div class="notification-meta">
+                        <span>@notification.Source</span>
+                        <time datetime="@notification.CreatedAt.ToString("O")">@notification.CreatedAt.ToString("MMM d, h:mm tt")</time>
+                    </div>
+                </article>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private IReadOnlyList<NotificationItem> notifications = Array.Empty<NotificationItem>();
+    private int requestedCount;
+    private bool isLoading;
+
+    private bool IsCompact => NotificationStyles.Normalize(Config.NotificationStyle) == NotificationStyles.Compact;
+    private string DisplayClass => IsCompact ? "compact-view" : "detailed-view";
+    private int EffectiveCount => requestedCount > 0 ? requestedCount : Config.DefaultNumberOfNotifications;
+    private string CountMode => requestedCount > 0 ? "Custom" : "Default";
+    private int HighPriorityCount => notifications.Count(notification => notification.Priority == "High");
+
+    protected override async Task OnInitializedAsync()
+    {
+        Config.Changed += HandleConfigChanged;
+        await LoadNotificationsAsync();
+    }
+
+    private async Task LoadNotificationsAsync()
+    {
+        isLoading = true;
+        notifications = await NotificationService.GetNotificationsAsync(requestedCount);
+        isLoading = false;
+    }
+
+    private async void HandleConfigChanged()
+    {
+        await InvokeAsync(async () =>
+        {
+            await LoadNotificationsAsync();
+            StateHasChanged();
+        });
+    }
+
+    private static string PriorityClass(NotificationItem notification)
+    {
+        return notification.Priority.ToLowerInvariant();
+    }
+
+    public void Dispose()
+    {
+        Config.Changed -= HandleConfigChanged;
+    }
+}

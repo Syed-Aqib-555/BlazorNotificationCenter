@@ -1,7 +1,36 @@
-﻿@page "/"
+@page "/"
+@rendermode InteractiveServer
 
-<PageTitle>Home</PageTitle>
+<PageTitle>Notification Center</PageTitle>
 
-<h1>Hello, world!</h1>
+<div class="dashboard-shell">
+    <section class="hero-panel" aria-labelledby="page-title">
+        <div>
+            <span class="section-label">Application 06</span>
+            <h1 id="page-title">Configurable Notification Center</h1>
+            <p>
+                Dependency injection powers the service, while the singleton configuration controls
+                the default count and display style.
+            </p>
+        </div>
+        <div class="hero-stats" aria-label="Implementation summary">
+            <div>
+                <span>DI</span>
+                <strong>Service</strong>
+            </div>
+            <div>
+                <span>Singleton</span>
+                <strong>Config</strong>
+            </div>
+            <div>
+                <span>2 Views</span>
+                <strong>Live</strong>
+            </div>
+        </div>
+    </section>
 
-Welcome to your new app.
+    <div class="notification-workspace">
+        <NotificationSettings />
+        <NotificationDisplay />
+    </div>
+</div>
